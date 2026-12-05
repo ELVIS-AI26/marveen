@@ -36,8 +36,11 @@ TODAY="$(date +%F)"
 curl -s -H "Authorization: Bearer $TOKEN" "http://localhost:$PORT/api/daily-log?agent={{MAIN_AGENT_ID}}&date=$TODAY" \
   | python3 -c "import json,sys; rows=json.load(sys.stdin); print('MAR_LEFUTOTT' if any('Napzáró' in r['content'] or 'Day close' in r['content'] for r in rows) else 'last_ts=%d' % max([r['created_at'] for r in rows] or [0]))"
    ```
-   A dátumot MINDIG add meg (`date=`): a végpont alapértéke UTC-nap, este 22 és éjfél között
-   az a holnapi nap lenne.
+   A dátumot MINDIG add meg (`date=`): a végpont alapértéke az alkalmazás zónájának napja
+   (`SCHEDULER_TZ`, ennek hiányában a gép zónája; #3009 előtt UTC-nap volt, ami este 22 és éjfél
+   között már a holnapi napot adta), a `date +%F` viszont a shell zónáját nézi. A kettő eltérhet,
+   ha a `SCHEDULER_TZ` más zónát rögzít, mint a gépé: a kiírt dátummal a kör pontosan azt a napot
+   nézi, amit a `TODAY` mond.
 
 2. **Mi történt az utolsó bejegyzés óta.** A határ a mai utolsó naplóbejegyzés `created_at`-ja;
    ha ma még nincs bejegyzés, a mai nap eleje. A memória-listázás `q` nélkül fut, így NEM

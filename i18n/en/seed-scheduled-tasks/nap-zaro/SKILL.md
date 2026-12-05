@@ -36,8 +36,10 @@ TODAY="$(date +%F)"
 curl -s -H "Authorization: Bearer $TOKEN" "http://localhost:$PORT/api/daily-log?agent={{MAIN_AGENT_ID}}&date=$TODAY" \
   | python3 -c "import json,sys; rows=json.load(sys.stdin); print('MAR_LEFUTOTT' if any('Napzáró' in r['content'] or 'Day close' in r['content'] for r in rows) else 'last_ts=%d' % max([r['created_at'] for r in rows] or [0]))"
    ```
-   ALWAYS give the date (`date=`): the default of the endpoint is the UTC day, which between 22:00 and midnight
-   would be tomorrow.
+   ALWAYS give the date (`date=`): the default of the endpoint is the day in the app's zone (`SCHEDULER_TZ`, else
+   the host zone; before #3009 it was the UTC day, which between 22:00 and midnight was already tomorrow), while
+   `date +%F` reads the shell's zone. The two can differ when `SCHEDULER_TZ` pins another zone than the host's:
+   with the date spelled out the round reads exactly the day `TODAY` names.
 
 2. **What happened since the last entry.** The boundary is the `created_at` of today's last log entry;
    if there is no entry yet today, the start of today. The memory listing runs without `q`, so it does NOT
