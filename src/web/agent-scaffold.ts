@@ -5104,8 +5104,19 @@ export function ensureFleetBaseRulesSection(name: string, driveFolder: string): 
 // ensure*Section passes; a file already on the current root is not rewritten.
 // Returns true when the file changed, so the caller can log which agents were
 // re-anchored and from which foreign roots.
+//
+// MAINROOTREANCHOR1213: the main agent's CLAUDE.md lives at PROJECT_ROOT, like
+// in every other ensure*Section pass. This pass used agentDir(name) for it too,
+// found no agents/<main>/CLAUDE.md and returned false, so the boot loop in
+// web.ts (which does call it for MAIN_AGENT_ID) never re-anchored the main
+// agent. Measured 2026-12-13: the main CLAUDE.md still named a foreign root's
+// scripts/skill-lint.mjs; the recipe run verbatim pointed node at a script the
+// agent cannot read, and the email approval gate, which fails closed on an
+// unreadable script, refused the call as a mail send.
 export function ensureProjectRootInClaudeMd(name: string): boolean {
-  const claudeMdPath = join(agentDir(name), 'CLAUDE.md')
+  const claudeMdPath = name === MAIN_AGENT_ID
+    ? join(PROJECT_ROOT, 'CLAUDE.md')
+    : join(agentDir(name), 'CLAUDE.md')
   if (!existsSync(claudeMdPath)) return false
   let existing: string
   try {
