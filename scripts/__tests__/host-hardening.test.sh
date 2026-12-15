@@ -4,6 +4,11 @@
 # the drop-in back, and the SSH port that ufw must keep open. The real ufw/iptables/sshd behaviour is measured on the
 # test VPS (the card's measurement order); this test never touches the machine it runs on.
 set -u
+# HHTESTUMASK1215: the fixtures are written with printf, so their modes come from the caller's umask. Under a umask
+# of 002 (a common desktop default) every authorized_keys is 0664, the script's StrictModes guard rightly refuses it,
+# and 26 of the 42 cases fail for a reason that has nothing to do with them. The StrictModes cases chmod their own
+# files, so a fixed 022 here keeps every other case on a mode StrictModes accepts.
+umask 022
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT="$HERE/../../docker/host-hardening.sh"
 T="$(mktemp -d)"
