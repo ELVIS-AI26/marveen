@@ -158,6 +158,7 @@ describe('/help generated from the registry (CMD920 test 3)', () => {
     const c = ctx()
     expect(await dispatchCommand('/board abc status done', c)).toBe('ran')
     expect(c.out[0]).toMatch(/csak olvas/)
+    expect(c.out[0]).toContain('kötőjellel') // BOARDNAMEKEY1217: the way to a multi-word name
   })
 
   it('/commands lists custom commands and the invalid ones with their reason', () => {

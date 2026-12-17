@@ -21,6 +21,7 @@ import {
   boardAllText,
   boardFilterText,
   parseBoardFilter,
+  boardNameKey,
   botAliases,
   botHandle,
   boardHelpText,
@@ -383,6 +384,27 @@ describe('/board filters', () => {
     expect(boardFilterText(cards, { status: null, who: { kind: 'name', name: 'samu' } }, 'András', aliases, 'marveen')).toContain('Samué')
     const d = boardFilterText(cards, { status: 'done', who: null }, 'András', aliases, 'marveen')
     expect(d).toMatch(/^DONE \(1\)\n\(csak a még nem archivált kész kártyák\)\n/)
+  })
+
+  it('a name may be two words or hyphenated; case, accents and space/hyphen do not matter (BOARDNAMEKEY1217)', () => {
+    expect(boardNameKey('Kovács Áron')).toBe('kovacs-aron')
+    expect(boardNameKey(' kovacs_-aron ')).toBe('kovacs-aron')
+    expect(parseBoardFilter(['Kovács', 'Áron'], aliases)).toEqual({ status: null, who: { kind: 'name', name: 'kovács áron' } })
+    expect(parseBoardFilter(['w', 'kovacs-aron'], aliases)).toEqual({ status: 'waiting', who: { kind: 'name', name: 'kovacs-aron' } })
+    expect(parseBoardFilter(['samu', 'me'], aliases)).toMatch(/Kétszer adtál meg felelőst: „me”/)
+    expect(parseBoardFilter(['samu', 'Marveen'], aliases)).toMatch(/Kétszer adtál meg felelőst/)
+    createKanbanCard({ id: 'n0000001', title: 'Szóközös', status: 'waiting', assignee: 'Kovács Áron' })
+    createKanbanCard({ id: 'n0000002', title: 'Kötőjeles', status: 'planned', assignee: 'kovacs-aron' })
+    createKanbanCard({ id: 'n0000003', title: 'Másik Áron', status: 'planned', assignee: 'Áron' })
+    const cards = listKanbanCards()
+    for (const name of ['kovács áron', 'kovacs-aron', 'KOVACS ARON']) {
+      const t = boardFilterText(cards, { status: null, who: { kind: 'name', name } }, 'András', aliases, 'marveen')
+      expect(t).toContain('Szóközös')
+      expect(t).toContain('Kötőjeles')
+      expect(t).not.toContain('Másik Áron')
+    }
+    // a single word is still an exact name, not a prefix
+    expect(boardFilterText(cards, { status: null, who: { kind: 'name', name: 'kovacs' } }, 'András', aliases, 'marveen')).toMatch(/\(0\)\nnincs/)
   })
 
   it('/board ? explains the options with examples, in the resolved bot name; never "<név>"', () => {
