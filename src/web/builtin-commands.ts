@@ -586,18 +586,38 @@ export function botHandle(botName: string = BOT_NAME): string {
 export type BoardWho = { kind: 'me' } | { kind: 'bot' } | { kind: 'none' } | { kind: 'name'; name: string }
 export interface BoardFilter { status: KanbanCard['status'] | null; who: BoardWho | null }
 
+// A free-text name key: case, accents and the space/hyphen/underscore between
+// the words do not matter, so "/board kovacs-aron", "/board Kovács Áron"
+// and an assignee written either way all meet (owner 2026-12-17: a card whose
+// assignee had a space in it could not be filtered at all) (BOARDNAMEKEY1217).
+export function boardNameKey(s: string): string {
+  return s.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('hu')
+    .replace(/[\s_-]+/g, '-').replace(/^-+|-+$/g, '')
+}
+
 export function parseBoardFilter(args: string[], aliases: Set<string> = botAliases()): BoardFilter | string {
   const f: BoardFilter = { status: null, who: null }
+  const words: string[] = []
   for (const raw of args) {
     const a = raw.trim().toLocaleLowerCase('hu')
+    if (!a) continue
     const st = STATUS_ALIASES[a]
     if (st) {
       if (f.status) return `Kétszer adtál meg oszlopot: „${raw}”.`
       f.status = st
       continue
     }
-    if (f.who) return `Kétszer adtál meg felelőst: „${raw}”.`
+    words.push(a)
+  }
+  if (words.length === 1) {
+    const a = words[0]
     f.who = a === 'me' ? { kind: 'me' } : a === '-' ? { kind: 'none' } : aliases.has(a) ? { kind: 'bot' } : { kind: 'name', name: a }
+  } else if (words.length > 1) {
+    // several words are one name ("kovács áron"), unless one of them is a
+    // switch of its own: then two whoses were given
+    const sw = words.find(w => w === 'me' || w === '-' || aliases.has(w))
+    if (sw) return `Kétszer adtál meg felelőst: „${sw}”.`
+    f.who = { kind: 'name', name: words.join(' ') }
   }
   return f
 }
@@ -607,7 +627,7 @@ function whoMatches(c: KanbanCard, who: BoardWho, owner: string, aliases: Set<st
   if (who.kind === 'none') return a === ''
   if (who.kind === 'me') return isOwner(c.assignee, owner)
   if (who.kind === 'bot') return a !== '' && (aliases.has(a) || aliases.has(a.split(/\s+/)[0]))
-  return a === who.name
+  return boardNameKey(a) === boardNameKey(who.name)
 }
 
 function whoLabel(who: BoardWho, owner: string, handle: string): string {
@@ -649,6 +669,7 @@ export function boardHelpText(handle: string = botHandle()): string {
     `  ${handle.padEnd(8)} ${handle === 'bot' ? 'a boté' : `${Name} kártyái`}`,
     '  -        senkié',
     '  samu     bárki más, név szerint',
+    '  kiss-anna  több szavas név kötőjellel; ékezet, kis-nagybetű mindegy',
     '',
     'Példák:',
     '  /board w          mi várakozik',
@@ -799,7 +820,9 @@ export function registerBuiltinCommands(): void {
         const card = findCard(args[0])
         return reply(ctx, card ? cardDetailText(card) : `Nincs ilyen nyitott kártya: ${args[0]}. Minden nyitott kártya: /board all`)
       }
-      if (args.length > 2) return reply(ctx, `A /board csak olvas; kártyát írni innen nem lehet. Legfeljebb egy oszlopot és egy felelőst kap. ${boardHints()}`)
+      // more than two words still reads as a write attempt ("/board 41 status
+      // done"); a two-word name with a column goes hyphenated
+      if (args.length > 2) return reply(ctx, `A /board csak olvas; kártyát írni innen nem lehet. Legfeljebb egy oszlopot és egy felelőst kap; a több szavas név kötőjellel: /board w kovacs-aron. ${boardHints()}`)
       const f = parseBoardFilter(args)
       if (typeof f === 'string') return reply(ctx, `${f} ${boardHints()}`)
       // exactly an 8-char hex id still opens the card (a short name like
