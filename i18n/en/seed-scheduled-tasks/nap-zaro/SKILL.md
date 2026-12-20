@@ -47,8 +47,11 @@ measured, and the entry says so instead of zero. The verbs this run uses:
    ```bash
 TODAY="$(date +%F)"
 bash {{INSTALL_DIR}}/scripts/marveen-api.sh daily-log-read {{MAIN_AGENT_ID}} --date "$TODAY" \
-  | python3 -c "import json,sys; rows=json.load(sys.stdin); print('MAR_LEFUTOTT' if any('Napzáró' in r['content'] or 'Day close' in r['content'] for r in rows) else 'last_ts=%d' % max([r['created_at'] for r in rows] or [0]))"
+  | python3 -c "import json,sys; rows=json.load(sys.stdin); print('MAR_LEFUTOTT' if any('Napzáró' in r['content'].split(chr(10))[0] or 'Day close' in r['content'].split(chr(10))[0] for r in rows) else 'last_ts=%d' % max([r['created_at'] for r in rows] or [0]))"
    ```
+   The guard looks at the entry's FIRST line (its title) only: another run's text can mention the
+   `Day close` title too (measured 2026-12-20: the morning briefing's body named the Hungarian close title), and a
+   search over the whole text would then print a false `MAR_LEFUTOTT`, and the day would go unclosed.
    ALWAYS give the date (`--date "$TODAY"`): this way reading the log and the `TODAY` of step 2 are surely
    the same day. If the output is neither `MAR_LEFUTOTT` nor `last_ts=...` (the helper printed a `FAIL`
    line and python got no JSON), stop: today's log is not measured, and do NOT write an entry, because you
@@ -221,5 +224,5 @@ bash {{INSTALL_DIR}}/scripts/marveen-api.sh daily-log {{MAIN_AGENT_ID}} {{INSTAL
    `Napzáró`) entry. If there are two, report it at the end of the run, and DO NOT delete it on your own.
    ```bash
 bash {{INSTALL_DIR}}/scripts/marveen-api.sh daily-log-read {{MAIN_AGENT_ID}} --date "$TODAY" \
-  | python3 -c "import json,sys; print('day close entries:', sum(1 for r in json.load(sys.stdin) if 'Napzáró' in r['content'] or 'Day close' in r['content']))"
+  | python3 -c "import json,sys; print('day close entries:', sum(1 for r in json.load(sys.stdin) if 'Napzáró' in r['content'].split(chr(10))[0] or 'Day close' in r['content'].split(chr(10))[0]))"
    ```

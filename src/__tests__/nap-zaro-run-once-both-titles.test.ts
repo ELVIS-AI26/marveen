@@ -30,6 +30,8 @@ describe('nap-zaro: the run-once guard sees a close entry in either language', (
       expect(run(code, [{ content: '## 21:30 -- Day close (since the last entry: 08:00)\n...', created_at: 9 }])).toBe('MAR_LEFUTOTT')
       expect(run(code, [{ content: '## 07:10 -- morning', created_at: 5 }, { content: '## 12:00 -- noon', created_at: 7 }])).toBe('last_ts=7')
       expect(run(code, [])).toBe('last_ts=0')
+      // Measured 2026-12-20: the morning briefing's body said "Napzáró: nincs vállalás"; only a title counts.
+      expect(run(code, [{ content: '## 07:30 -- Reggeli napindító\nKiment (Napzáró: nincs vállalás, Day close: none)', created_at: 4 }])).toBe('last_ts=4')
     })
   }
 })

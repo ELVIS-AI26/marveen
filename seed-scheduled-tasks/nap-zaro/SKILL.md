@@ -47,8 +47,11 @@ nem nullát. Az igék, amiket a kör használ:
    ```bash
 TODAY="$(date +%F)"
 bash {{INSTALL_DIR}}/scripts/marveen-api.sh daily-log-read {{MAIN_AGENT_ID}} --date "$TODAY" \
-  | python3 -c "import json,sys; rows=json.load(sys.stdin); print('MAR_LEFUTOTT' if any('Napzáró' in r['content'] or 'Day close' in r['content'] for r in rows) else 'last_ts=%d' % max([r['created_at'] for r in rows] or [0]))"
+  | python3 -c "import json,sys; rows=json.load(sys.stdin); print('MAR_LEFUTOTT' if any('Napzáró' in r['content'].split(chr(10))[0] or 'Day close' in r['content'].split(chr(10))[0] for r in rows) else 'last_ts=%d' % max([r['created_at'] for r in rows] or [0]))"
    ```
+   Az ellenőrzés csak a bejegyzés ELSŐ sorát (a címét) nézi: egy másik kör szövege is említheti a
+   `Napzáró` szót (mérve 2026-12-20: a reggeli napindító "Napzáró: nincs vállalás" sora), és a teljes
+   szövegre futó keresés ilyenkor hamis `MAR_LEFUTOTT`-ot adna, a kör pedig aznap elmaradna.
    A dátumot MINDIG add meg (`--date "$TODAY"`): így a napló-olvasás és a 2. lépés `TODAY`-je biztosan
    ugyanaz a nap. Ha a kimenet sem `MAR_LEFUTOTT`, sem `last_ts=...` (a segéd `FAIL` sort írt, és a python
    nem kapott JSON-t), állj meg: a mai napló nem mért, és bejegyzést NE írj, mert nem tudod, lefutott-e
@@ -220,5 +223,5 @@ bash {{INSTALL_DIR}}/scripts/marveen-api.sh daily-log {{MAIN_AGENT_ID}} {{INSTAL
    `Day close`) bejegyzés van benne. Ha kettő, jelezd a kör végén, és NE töröld magadtól.
    ```bash
 bash {{INSTALL_DIR}}/scripts/marveen-api.sh daily-log-read {{MAIN_AGENT_ID}} --date "$TODAY" \
-  | python3 -c "import json,sys; print('napzaro bejegyzesek:', sum(1 for r in json.load(sys.stdin) if 'Napzáró' in r['content'] or 'Day close' in r['content']))"
+  | python3 -c "import json,sys; print('napzaro bejegyzesek:', sum(1 for r in json.load(sys.stdin) if 'Napzáró' in r['content'].split(chr(10))[0] or 'Day close' in r['content'].split(chr(10))[0]))"
    ```
